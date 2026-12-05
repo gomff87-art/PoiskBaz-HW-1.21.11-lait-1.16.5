@@ -1,6 +1,8 @@
 package com.example.cavefinder;
 
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.block.Block;
 import net.minecraft.block.Blocks;
@@ -32,11 +34,21 @@ public class CaveFinderClient implements ClientModInitializer {
 
     private final Set<Long> reported = new HashSet<>();
     private int tick = 0;
+    private boolean enabled = true;
 
     @Override
     public void onInitializeClient() {
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
+            dispatcher.register(ClientCommandManager.literal("cavefinder").executes(ctx -> {
+                enabled = !enabled;
+                if (enabled) reported.clear();
+                ctx.getSource().sendFeedback(Text.literal(
+                    "§a[CaveFinder] " + (enabled ? "§fВКЛЮЧЕН" : "§cВЫКЛЮЧЕН")));
+                return 1;
+            })));
+
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
-            if (mc.player == null || mc.world == null) return;
+            if (!enabled || mc.player == null || mc.world == null) return;
             if (++tick % 100 != 0) return;
             scan(mc.world, mc.player.getBlockPos(), mc);
         });
@@ -106,4 +118,4 @@ public class CaveFinderClient implements ClientModInitializer {
     private boolean loaded(ClientWorld w, int x, int z) {
         return w.getChunkManager().isChunkLoaded(x >> 4, z >> 4);
     }
-                    }
+                                       }
